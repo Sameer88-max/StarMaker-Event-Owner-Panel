@@ -2,7 +2,6 @@
 rules_version = '2';
 
 service firebase.storage {
-
   match /b/{bucket}/o {
 
     function isOwner() {
@@ -11,7 +10,6 @@ service firebase.storage {
     }
 
     match /event-posters/{eventId}/{fileName} {
-
       allow read: if true;
 
       allow write: if isOwner()
