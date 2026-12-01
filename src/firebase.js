@@ -1,9 +1,13 @@
 
-import { initializeApp } from "firebase/app";
+import { initializeApp, getApps, getApp } from "firebase/app";
+
 import { getAuth } from "firebase/auth";
+
 import { getFirestore } from "firebase/firestore";
+
 import { getStorage } from "firebase/storage";
 
+// Firebase Configuration
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
@@ -13,8 +17,34 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID
 };
 
-const app = initializeApp(firebaseConfig);
+// Check Firebase configuration
+const requiredFields = [
+  "apiKey",
+  "authDomain",
+  "projectId",
+  "storageBucket",
+  "messagingSenderId",
+  "appId"
+];
 
+for (const field of requiredFields) {
+  if (!firebaseConfig[field]) {
+    throw new Error(
+      `Firebase configuration missing: ${field}`
+    );
+  }
+}
+
+// Initialize Firebase
+const app = getApps().length
+  ? getApp()
+  : initializeApp(firebaseConfig);
+
+// Firebase Services
 export const auth = getAuth(app);
+
 export const db = getFirestore(app);
+
 export const storage = getStorage(app);
+
+export default app;
