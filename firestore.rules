@@ -4,28 +4,36 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function signedIn() {
+      return request.auth != null;
+    }
+
     function isOwner() {
-      return request.auth != null
+      return signedIn()
         && request.auth.token.email == 'bg7940960@gmail.com';
     }
 
     match /events/{eventId} {
-      allow read: if resource.data.published == true || isOwner();
+      allow read: if isOwner()
+        || resource.data.published == true;
+
       allow create, update, delete: if isOwner();
     }
 
     match /users/{uid} {
-      allow read, create, update: if request.auth != null
+      allow read, create, update: if signedIn()
         && request.auth.uid == uid;
+
       allow delete: if false;
     }
 
     match /registrations/{registrationId} {
-      allow create: if request.auth != null
+      allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.status == "Submitted";
+        && request.resource.data.status == 'Submitted';
 
       allow read, update: if isOwner();
+
       allow delete: if false;
     }
   }
