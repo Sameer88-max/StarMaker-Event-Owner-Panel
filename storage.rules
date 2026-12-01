@@ -1,20 +1,17 @@
-
 rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
 
-    function isAdmin() {
+    function isOwner() {
       return request.auth != null
-        && firestore.get(
-          /databases/(default)/documents/admins/$(request.auth.uid)
-        ).data.active == true;
+        && request.auth.token.email == 'tzindahai15@gmail.com';
     }
 
     match /event-posters/{eventId}/{fileName} {
       allow read: if true;
 
-      allow write: if isAdmin()
+      allow write: if isOwner()
         && request.resource != null
         && request.resource.size < 5 * 1024 * 1024
         && request.resource.contentType.matches('image/(png|jpeg|webp)');
