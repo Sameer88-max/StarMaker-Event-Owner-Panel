@@ -1,7 +1,9 @@
+
 import {
   renderFormBuilder,
   bindFormBuilder
 } from "./form-builder.js";
+
 import { auth, db, storage } from "./firebase.js";
 
 import {
@@ -15,7 +17,7 @@ import {
   doc,
   getDoc,
   getDocs,
-  addDoc,
+  setDoc,
   updateDoc,
   serverTimestamp,
   query,
@@ -25,8 +27,7 @@ import {
 import {
   ref,
   uploadBytes,
-  getDownloadURL,
-  deleteObject
+  getDownloadURL
 } from "firebase/storage";
 
 import "./style.css";
@@ -36,7 +37,6 @@ const app = document.getElementById("app");
 let currentUser = null;
 let activePage = "dashboard";
 let editingEventId = null;
-let selectedPoster = null;
 
 const esc = value => String(value ?? "").replace(
   /[&<>"']/g,
@@ -50,6 +50,20 @@ const esc = value => String(value ?? "").replace(
 );
 
 const notify = message => alert(message);
+
+const DEFAULT_REGISTRATION_FIELDS = [
+  "applicantName",
+  "profileId",
+  "idLevel",
+  "roomNumber"
+];
+
+const STANDARD_FIELDS = [
+  ["applicantName", "User Name"],
+  ["profileId", "StarMaker ID Number"],
+  ["idLevel", "ID Level"],
+  ["roomNumber", "Room Number"]
+];
 
 function loginScreen() {
   app.innerHTML = `
@@ -71,6 +85,7 @@ function loginScreen() {
           <button class="primary full" type="submit">
             SIGN IN
           </button>
+
           <p id="loginError" class="error"></p>
         </form>
       </div>
@@ -78,8 +93,8 @@ function loginScreen() {
   `;
 
   document.getElementById("loginForm")
-    .addEventListener("submit", async e => {
-      e.preventDefault();
+    .addEventListener("submit", async event => {
+      event.preventDefault();
 
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
@@ -145,6 +160,10 @@ function shell() {
   navigate(activePage);
 }
 
+function content() {
+  return document.getElementById("content");
+}
+
 function navigate(page) {
   activePage = page;
 
@@ -164,26 +183,34 @@ function navigate(page) {
   if (page === "registrations") registrationsPage();
 }
 
-function content() {
-  return document.getElementById("content");
-}
-
 async function getEvents() {
   const snapshot = await getDocs(
     query(collection(db, "events"), orderBy("createdAt", "desc"))
   );
-  return snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+
+  return snapshot.docs.map(item => ({
+    id: item.id,
+    ...item.data()
+  }));
 }
 
 async function getRegistrations() {
   const snapshot = await getDocs(
-    query(collection(db, "registrations"), orderBy("submittedAt", "desc"))
+    query(
+      collection(db, "registrations"),
+      orderBy("submittedAt", "desc")
+    )
   );
-  return snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+
+  return snapshot.docs.map(item => ({
+    id: item.id,
+    ...item.data()
+  }));
 }
 
 async function dashboard() {
-  content().innerHTML = `<div class="loading">Loading dashboard...</div>`;
+  content().innerHTML =
+    `<div class="loading">Loading dashboard...</div>`;
 
   try {
     const [eventData, registrationData] = await Promise.all([
@@ -191,9 +218,10 @@ async function dashboard() {
       getRegistrations()
     ]);
 
-    const published = eventData.filter(e => e.published).length;
+    const published = eventData.filter(item => item.published).length;
+
     const pending = registrationData.filter(
-      r => r.status === "Submitted"
+      item => item.status === "Submitted"
     ).length;
 
     content().innerHTML = `
@@ -202,14 +230,17 @@ async function dashboard() {
           <span>Total Events</span>
           <strong>${eventData.length}</strong>
         </div>
+
         <div class="stat-card">
           <span>Published Events</span>
           <strong>${published}</strong>
         </div>
+
         <div class="stat-card">
           <span>Total Registrations</span>
           <strong>${registrationData.length}</strong>
         </div>
+
         <div class="stat-card">
           <span>Pending Requests</span>
           <strong>${pending}</strong>
@@ -219,15 +250,21 @@ async function dashboard() {
       <div class="panel">
         <div class="section-head">
           <h3>Recent Events</h3>
-          <button class="primary" id="newEvent">+ Create Event</button>
+          <button class="primary" id="newEvent">
+            + Create Event
+          </button>
         </div>
+
         ${eventData.slice(0, 5).map(event => `
           <div class="event-row">
             <div>
               <strong>${esc(event.title)}</strong>
               <small>${esc(event.date || "Date not set")}</small>
             </div>
-            <span class="status ${event.published ? "approved" : "pending"}">
+
+            <span class="status ${
+              event.published ? "approved" : "pending"
+            }">
               ${event.published ? "Published" : "Unpublished"}
             </span>
           </div>
@@ -239,13 +276,16 @@ async function dashboard() {
       editingEventId = null;
       navigate("create");
     };
+
   } catch (error) {
-    content().innerHTML = `<p class="error">${esc(error.message)}</p>`;
+    content().innerHTML =
+      `<p class="error">${esc(error.message)}</p>`;
   }
 }
 
 async function eventsPage() {
-  content().innerHTML = `<div class="loading">Loading events...</div>`;
+  content().innerHTML =
+    `<div class="loading">Loading events...</div>`;
 
   try {
     const data = await getEvents();
@@ -253,26 +293,49 @@ async function eventsPage() {
     content().innerHTML = `
       <div class="section-head">
         <h3>All Events</h3>
-        <button class="primary" id="newEvent">+ Create Event</button>
+        <button class="primary" id="newEvent">
+          + Create Event
+        </button>
       </div>
 
       <div class="event-grid">
         ${data.map(event => `
           <article class="panel event-card">
+
             ${event.posterUrl
-              ? `<img class="poster" src="${esc(event.posterUrl)}" alt="Event poster">`
+              ? `<img class="poster"
+                  src="${esc(event.posterUrl)}"
+                  alt="Event poster">`
               : `<div class="poster-placeholder">NO POSTER</div>`}
+
             <h3>${esc(event.title)}</h3>
             <p>${esc(event.details)}</p>
             <small>${esc(event.date || "Date not set")}</small>
+
             <p>
-              <span class="status ${event.published ? "approved" : "pending"}">
+              <span class="status ${
+                event.published ? "approved" : "pending"
+              }">
                 ${event.published ? "Published" : "Unpublished"}
               </span>
             </p>
+
+            <p class="muted">
+              Custom Questions: ${
+                Array.isArray(event.customFields)
+                  ? event.customFields.length
+                  : 0
+              }
+            </p>
+
             <div class="actions">
-              <button class="secondary edit" data-id="${event.id}">Edit</button>
-              <button class="primary toggle" data-id="${event.id}">
+              <button class="secondary edit"
+                data-id="${esc(event.id)}">
+                Edit
+              </button>
+
+              <button class="primary toggle"
+                data-id="${esc(event.id)}">
                 ${event.published ? "Unpublish" : "Publish"}
               </button>
             </div>
@@ -296,19 +359,28 @@ async function eventsPage() {
     document.querySelectorAll(".toggle").forEach(button => {
       button.onclick = async () => {
         try {
-          const event = data.find(e => e.id === button.dataset.id);
+          const event = data.find(
+            item => item.id === button.dataset.id
+          );
+
+          if (!event) return;
+
           await updateDoc(doc(db, "events", event.id), {
             published: !event.published,
             updatedAt: serverTimestamp()
           });
+
           eventsPage();
+
         } catch (error) {
           notify(error.message);
         }
       };
     });
+
   } catch (error) {
-    content().innerHTML = `<p class="error">${esc(error.message)}</p>`;
+    content().innerHTML =
+      `<p class="error">${esc(error.message)}</p>`;
   }
 }
 
@@ -316,63 +388,96 @@ async function createEventPage() {
   let event = null;
 
   if (editingEventId) {
-    const snapshot = await getDoc(doc(db, "events", editingEventId));
-    if (!snapshot.exists()) {
-      editingEventId = null;
-    } else {
-      event = snapshot.data();
+    try {
+      const snapshot = await getDoc(
+        doc(db, "events", editingEventId)
+      );
+
+      if (!snapshot.exists()) {
+        editingEventId = null;
+      } else {
+        event = snapshot.data();
+      }
+    } catch (error) {
+      content().innerHTML =
+        `<p class="error">${esc(error.message)}</p>`;
+      return;
     }
   }
+
+  const selectedStandardFields =
+    Array.isArray(event?.registrationFields)
+      ? event.registrationFields
+      : DEFAULT_REGISTRATION_FIELDS;
+
+  const savedCustomFields =
+    Array.isArray(event?.customFields)
+      ? event.customFields
+      : [];
 
   content().innerHTML = `
     <div class="panel form-panel">
       <h3>${event ? "Edit Event" : "Create New Event"}</h3>
 
       <form id="eventForm">
+
         <label>EVENT NAME</label>
-        <input id="eventTitle" required maxlength="120"
+        <input id="eventTitle"
+          required
+          maxlength="120"
           value="${esc(event?.title || "")}"
           placeholder="Enter event name">
 
         <label>EVENT DETAILS</label>
-        <textarea id="eventDetails" rows="4"
-          placeholder="Enter event description">${esc(event?.details || "")}</textarea>
+        <textarea id="eventDetails"
+          rows="4"
+          placeholder="Enter event description">${esc(
+            event?.details || ""
+          )}</textarea>
 
         <label>EVENT DATE</label>
-        <input id="eventDate" type="date"
+        <input id="eventDate"
+          type="date"
           value="${esc(event?.date || "")}">
 
         <label>EVENT POSTER</label>
-        <input id="poster" type="file"
+        <input id="poster"
+          type="file"
           accept="image/png,image/jpeg,image/webp">
 
         ${event?.posterUrl
-          ? `<img class="poster-preview" src="${esc(event.posterUrl)}" alt="Current poster">`
+          ? `<img class="poster-preview"
+              src="${esc(event.posterUrl)}"
+              alt="Current poster">`
           : ""}
 
-        <label>REGISTRATION FORM FIELDS</label>
-        <p class="muted">
-          Select which details should be collected.
-          App support for these settings requires the matching Android update.
-        </p>
+        <div class="panel">
+          <h3>Standard Registration Details</h3>
+          <p class="muted">
+            Select the basic details applicants must provide.
+          </p>
 
-        ${[
-          ["applicantName", "User Name"],
-          ["profileId", "StarMaker ID Number"],
-          ["idLevel", "ID Level"],
-          ["roomNumber", "Room Number"]
-        ].map(([key, label]) => `
-          <label class="check-row">
-            <input type="checkbox" name="fields" value="${key}"
-              ${(event?.registrationFields || [
-                "applicantName", "profileId", "idLevel", "roomNumber"
-              ]).includes(key) ? "checked" : ""}>
-            ${label}
-          </label>
-        `).join("")}
+          ${STANDARD_FIELDS.map(([key, label]) => `
+            <label class="check-row">
+              <input
+                type="checkbox"
+                name="fields"
+                value="${key}"
+                ${selectedStandardFields.includes(key)
+                  ? "checked"
+                  : ""}>
+              ${label}
+            </label>
+          `).join("")}
+        </div>
+
+        <div id="customFormBuilder">
+          ${renderFormBuilder(savedCustomFields)}
+        </div>
 
         <label class="check-row">
-          <input id="published" type="checkbox"
+          <input id="published"
+            type="checkbox"
             ${event?.published ? "checked" : ""}>
           Publish event immediately
         </label>
@@ -380,56 +485,113 @@ async function createEventPage() {
         <button class="primary full" type="submit">
           ${event ? "SAVE CHANGES" : "CREATE EVENT"}
         </button>
-        <button class="secondary full" type="button" id="cancel">
+
+        <button class="secondary full"
+          type="button"
+          id="cancel">
           CANCEL
         </button>
+
       </form>
     </div>
   `;
+
+  // Initialize the custom form builder.
+  let formBuilder;
+
+  try {
+    formBuilder = bindFormBuilder();
+  } catch (error) {
+    notify(error.message);
+    return;
+  }
 
   document.getElementById("cancel").onclick = () => {
     editingEventId = null;
     navigate("events");
   };
 
-  document.getElementById("eventForm").onsubmit = async e => {
-    e.preventDefault();
+  document.getElementById("eventForm").onsubmit = async eventSubmit => {
+    eventSubmit.preventDefault();
 
-    const title = document.getElementById("eventTitle").value.trim();
-    const details = document.getElementById("eventDetails").value.trim();
-    const date = document.getElementById("eventDate").value;
-    const published = document.getElementById("published").checked;
+    const title =
+      document.getElementById("eventTitle").value.trim();
+
+    const details =
+      document.getElementById("eventDetails").value.trim();
+
+    const date =
+      document.getElementById("eventDate").value;
+
+    const published =
+      document.getElementById("published").checked;
 
     const registrationFields = [
-      ...document.querySelectorAll('input[name="fields"]:checked')
+      ...document.querySelectorAll(
+        'input[name="fields"]:checked'
+      )
     ].map(input => input.value);
 
-    if (!title) return notify("Enter event name.");
-    if (!registrationFields.length) {
-      return notify("Select at least one registration field.");
+    if (!title) {
+      notify("Enter event name.");
+      return;
     }
 
-    const saveButton = e.submitter;
+    if (!registrationFields.length) {
+      notify("Select at least one standard registration field.");
+      return;
+    }
+
+    let customFields = [];
+
+    try {
+      customFields = formBuilder.getFields();
+    } catch (error) {
+      notify(error.message);
+      return;
+    }
+
+    const saveButton = eventSubmit.submitter;
+
     saveButton.disabled = true;
     saveButton.textContent = "SAVING...";
 
     try {
-      const eventId = editingEventId || doc(collection(db, "events")).id;
+      const eventId = editingEventId ||
+        doc(collection(db, "events")).id;
+
       let posterUrl = event?.posterUrl || "";
       let posterPath = event?.posterPath || "";
 
       const file = document.getElementById("poster").files[0];
 
       if (file) {
-        if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-          throw new Error("Only PNG, JPG and WEBP images are allowed.");
+        const allowedTypes = [
+          "image/png",
+          "image/jpeg",
+          "image/webp"
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+          throw new Error(
+            "Only PNG, JPG and WEBP images are allowed."
+          );
         }
 
         if (file.size > 5 * 1024 * 1024) {
-          throw new Error("Poster size must be 5 MB or less.");
+          throw new Error(
+            "Poster size must be 5 MB or less."
+          );
         }
 
-        const path = `event-posters/${eventId}/${Date.now()}-${file.name}`;
+        const safeFileName = file.name.replace(
+          /[^a-zA-Z0-9._-]/g,
+          "_"
+        );
+
+        const path =
+          `event-posters/${eventId}/${Date.now()}-${safeFileName}`;
+
         const fileRef = ref(storage, path);
 
         await uploadBytes(fileRef, file, {
@@ -448,35 +610,75 @@ async function createEventPage() {
         posterUrl,
         posterPath,
         registrationFields,
+        customFields,
         published,
         updatedAt: serverTimestamp()
       };
 
       if (editingEventId) {
-        await updateDoc(doc(db, "events", eventId), payload);
+        await updateDoc(
+          doc(db, "events", eventId),
+          payload
+        );
       } else {
-        await import("firebase/firestore").then(({ setDoc }) =>
-          setDoc(doc(db, "events", eventId), {
+        await setDoc(
+          doc(db, "events", eventId),
+          {
             ...payload,
             createdAt: serverTimestamp(),
             createdBy: currentUser.uid
-          })
+          }
         );
       }
 
-      notify("Event saved successfully.");
+      notify(
+        "Event saved successfully with registration form settings."
+      );
+
       editingEventId = null;
       navigate("events");
+
     } catch (error) {
       notify(error.message);
+
       saveButton.disabled = false;
-      saveButton.textContent = event ? "SAVE CHANGES" : "CREATE EVENT";
+      saveButton.textContent =
+        event ? "SAVE CHANGES" : "CREATE EVENT";
     }
   };
 }
 
+function renderCustomAnswers(answers) {
+  if (!answers || typeof answers !== "object") {
+    return `<p class="muted">No custom answers submitted.</p>`;
+  }
+
+  const entries = Array.isArray(answers)
+    ? answers.map(item => [
+        item.label || item.key || "Answer",
+        item.value
+      ])
+    : Object.entries(answers);
+
+  if (!entries.length) {
+    return `<p class="muted">No custom answers submitted.</p>`;
+  }
+
+  return entries.map(([label, value]) => `
+    <p>
+      <b>${esc(label)}:</b>
+      ${esc(
+        Array.isArray(value)
+          ? value.join(", ")
+          : value
+      )}
+    </p>
+  `).join("");
+}
+
 async function registrationsPage() {
-  content().innerHTML = `<div class="loading">Loading registrations...</div>`;
+  content().innerHTML =
+    `<div class="loading">Loading registrations...</div>`;
 
   try {
     const data = await getRegistrations();
@@ -501,30 +703,54 @@ async function registrationsPage() {
                 <th>Action</th>
               </tr>
             </thead>
+
             <tbody>
-              ${data.map(r => `
+              ${data.map(registration => `
                 <tr>
-                  <td>${esc(r.registrationNumber)}</td>
-                  <td>${esc(r.applicantName)}</td>
-                  <td>${esc(r.profileId)}</td>
-                  <td>${esc(r.idLevel)}</td>
-                  <td>${esc(r.roomNumber)}</td>
-                  <td>${esc(r.eventName)}</td>
-                  <td><span class="status ${
-                    r.status === "Approved" ? "approved" :
-                    r.status === "Rejected" ? "rejected" : "pending"
-                  }">${esc(r.status)}</span></td>
+                  <td>${esc(registration.registrationNumber)}</td>
+                  <td>${esc(registration.applicantName)}</td>
+                  <td>${esc(registration.profileId)}</td>
+                  <td>${esc(registration.idLevel)}</td>
+                  <td>${esc(registration.roomNumber)}</td>
+                  <td>${esc(registration.eventName)}</td>
+
                   <td>
-                    <button class="secondary details" data-id="${r.id}">View</button>
-                    <button class="approve" data-id="${r.id}">✓</button>
-                    <button class="reject" data-id="${r.id}">✕</button>
+                    <span class="status ${
+                      registration.status === "Approved"
+                        ? "approved"
+                        : registration.status === "Rejected"
+                          ? "rejected"
+                          : "pending"
+                    }">
+                      ${esc(registration.status)}
+                    </span>
+                  </td>
+
+                  <td>
+                    <button class="secondary details"
+                      data-id="${esc(registration.id)}">
+                      View
+                    </button>
+
+                    <button class="approve"
+                      data-id="${esc(registration.id)}">
+                      ✓
+                    </button>
+
+                    <button class="reject"
+                      data-id="${esc(registration.id)}">
+                      ✕
+                    </button>
                   </td>
                 </tr>
               `).join("")}
             </tbody>
           </table>
         </div>
-        ${data.length ? "" : "<p>No registrations received yet.</p>"}
+
+        ${data.length
+          ? ""
+          : "<p>No registrations received yet.</p>"}
       </div>
 
       <div id="registrationDetails"></div>
@@ -532,18 +758,50 @@ async function registrationsPage() {
 
     document.querySelectorAll(".details").forEach(button => {
       button.onclick = () => {
-        const r = data.find(item => item.id === button.dataset.id);
-        document.getElementById("registrationDetails").innerHTML = `
+        const registration = data.find(
+          item => item.id === button.dataset.id
+        );
+
+        if (!registration) return;
+
+        document.getElementById(
+          "registrationDetails"
+        ).innerHTML = `
           <div class="panel">
             <h3>Registration Details</h3>
-            <p><b>Registration:</b> ${esc(r.registrationNumber)}</p>
-            <p><b>Applicant:</b> ${esc(r.applicantName)}</p>
-            <p><b>StarMaker ID:</b> ${esc(r.profileId)}</p>
-            <p><b>ID Level:</b> ${esc(r.idLevel)}</p>
-            <p><b>Room Number:</b> ${esc(r.roomNumber)}</p>
-            <p><b>Event:</b> ${esc(r.eventName)}</p>
-            <p><b>User UID:</b> ${esc(r.uid)}</p>
-            <p><b>Status:</b> ${esc(r.status)}</p>
+
+            <p><b>Registration:</b>
+              ${esc(registration.registrationNumber)}</p>
+
+            <p><b>Applicant:</b>
+              ${esc(registration.applicantName)}</p>
+
+            <p><b>StarMaker ID:</b>
+              ${esc(registration.profileId)}</p>
+
+            <p><b>ID Level:</b>
+              ${esc(registration.idLevel)}</p>
+
+            <p><b>Room Number:</b>
+              ${esc(registration.roomNumber)}</p>
+
+            <p><b>Event:</b>
+              ${esc(registration.eventName)}</p>
+
+            <p><b>User UID:</b>
+              ${esc(registration.uid)}</p>
+
+            <p><b>Status:</b>
+              ${esc(registration.status)}</p>
+
+            <hr>
+
+            <h3>Custom Form Answers</h3>
+
+            ${renderCustomAnswers(
+              registration.customAnswers ||
+              registration.answers
+            )}
           </div>
         `;
       };
@@ -551,27 +809,38 @@ async function registrationsPage() {
 
     async function setStatus(id, status) {
       try {
-        await updateDoc(doc(db, "registrations", id), {
-          status,
-          reviewedAt: serverTimestamp(),
-          reviewedBy: currentUser.uid
-        });
+        await updateDoc(
+          doc(db, "registrations", id),
+          {
+            status,
+            reviewedAt: serverTimestamp(),
+            reviewedBy: currentUser.uid
+          }
+        );
+
         notify(`Registration ${status}.`);
         registrationsPage();
+
       } catch (error) {
         notify(error.message);
       }
     }
 
     document.querySelectorAll(".approve").forEach(button => {
-      button.onclick = () => setStatus(button.dataset.id, "Approved");
+      button.onclick = () => {
+        setStatus(button.dataset.id, "Approved");
+      };
     });
 
     document.querySelectorAll(".reject").forEach(button => {
-      button.onclick = () => setStatus(button.dataset.id, "Rejected");
+      button.onclick = () => {
+        setStatus(button.dataset.id, "Rejected");
+      };
     });
+
   } catch (error) {
-    content().innerHTML = `<p class="error">${esc(error.message)}</p>`;
+    content().innerHTML =
+      `<p class="error">${esc(error.message)}</p>`;
   }
 }
 
@@ -584,10 +853,16 @@ onAuthStateChanged(auth, async user => {
   }
 
   try {
-    const adminDoc = await getDoc(doc(db, "admins", user.uid));
+    const adminDoc = await getDoc(
+      doc(db, "admins", user.uid)
+    );
 
-    if (!adminDoc.exists() || adminDoc.data().active !== true) {
+    if (
+      !adminDoc.exists() ||
+      adminDoc.data().active !== true
+    ) {
       await signOut(auth);
+
       app.innerHTML = `
         <section class="login-wrap">
           <div class="login-card">
@@ -596,12 +871,16 @@ onAuthStateChanged(auth, async user => {
           </div>
         </section>
       `;
+
       return;
     }
 
     shell();
+
   } catch (error) {
     await signOut(auth);
-    app.innerHTML = `<p class="error">${esc(error.message)}</p>`;
+
+    app.innerHTML =
+      `<p class="error">${esc(error.message)}</p>`;
   }
 });
