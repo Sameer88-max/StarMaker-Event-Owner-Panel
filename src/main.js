@@ -1,3 +1,4 @@
+
 onAuthStateChanged(auth, async user => {
   currentUser = user;
 
@@ -6,7 +7,7 @@ onAuthStateChanged(auth, async user => {
     return;
   }
 
-  const ownerEmail = "tzindahai15@gmail.com";
+  const ownerEmail = "bg7940960@gmail.com";
 
   if (
     (user.email || "").trim().toLowerCase() !== ownerEmail
