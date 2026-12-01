@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -5,7 +6,7 @@ service cloud.firestore {
 
     function isOwner() {
       return request.auth != null
-        && request.auth.token.email == 'tzindahai15@gmail.com';
+        && request.auth.token.email == 'bg7940960@gmail.com';
     }
 
     match /events/{eventId} {
