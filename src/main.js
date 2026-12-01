@@ -1,4 +1,7 @@
-
+import {
+  renderFormBuilder,
+  bindFormBuilder
+} from "./form-builder.js";
 import { auth, db, storage } from "./firebase.js";
 
 import {
