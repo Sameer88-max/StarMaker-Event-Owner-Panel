@@ -1,17 +1,22 @@
-
 {
-  "hosting": {
-    "public": "dist",
-    "ignore": [
-      "firebase.json",
-      "**/.*",
-      "**/node_modules/**"
-    ],
-    "rewrites": [
-      {
-        "source": "**",
-        "destination": "/index.html"
-      }
-    ]
-  }
+"hosting": {
+"public": "dist",
+"ignore": &#91;
+"firebase.json",
+"**/.\*",
+"**/node\_modules/**"
+&#93;,
+"rewrites": &#91;
+{
+"source": "**",
+"destination": "/index.html"
+}
+&#93;
+},
+"firestore": {
+"rules": "firestore.rules"
+},
+"storage": {
+"rules": "storage.rules"
+}
 }
