@@ -1,339 +1,105 @@
 
-/* =====================================
-   STARMAKER EVENT OWNER PANEL
-   ADVANCED RESPONSIVE CSS
-===================================== */
-
-:root {
-  --bg: #090b14;
-  --panel: #121625;
-  --panel2: #191f32;
-  --border: #29334a;
-  --primary: #7658ff;
-  --primary2: #9b7cff;
-  --text: #f5f6ff;
-  --muted: #929bb2;
-  --success: #19c784;
-  --danger: #ff526d;
-  --radius: 14px;
-}
+/* SIMPLE OWNER PANEL CSS */
 
 * {
   box-sizing: border-box;
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
 body {
   margin: 0;
-  padding: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: Inter, Arial, sans-serif;
-  font-size: 15px;
-  line-height: 1.6;
+  padding: 15px;
+  background: #111111;
+  color: white;
+  font-family: Arial, sans-serif;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
-
-button {
-  cursor: pointer;
-  transition: .2s ease;
-}
-
-button:hover {
-  filter: brightness(1.15);
-}
-
-a {
-  color: var(--primary2);
-  text-decoration: none;
-}
-
-/* MAIN LAYOUT */
-
-#app,
-.app,
 .container,
+#app,
 main {
   width: 100%;
-  max-width: 1500px;
+  max-width: 1200px;
   margin: auto;
 }
 
-header,
-.topbar,
-.navbar {
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
-  padding: 16px 22px;
+h1, h2, h3 {
+  color: white;
 }
 
 section,
-.panel,
 .card,
-.dashboard-card,
+.panel,
 .event-card {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 20px;
-  margin-bottom: 18px;
+  background: #222222;
+  padding: 15px;
+  margin-bottom: 15px;
+  border-radius: 8px;
 }
 
-/* HEADINGS */
-
-h1, h2, h3, h4 {
-  color: var(--text);
-  font-weight: 750;
-  line-height: 1.3;
-}
-
-h1 {
-  font-size: 27px;
-}
-
-h2 {
-  font-size: 21px;
-}
-
-h3 {
-  font-size: 17px;
-}
-
-p,
-small,
-label {
-  color: var(--muted);
-}
-
-/* BUTTONS */
-
-button,
-.btn,
-.button,
-input[type="button"],
-input[type="submit"] {
-  background: var(--primary);
-  color: white;
-  border: 0;
-  border-radius: 10px;
-  padding: 11px 17px;
-  font-weight: 700;
-  min-height: 42px;
-}
-
-button:active,
-.btn:active {
-  transform: scale(.97);
-}
-
-/* UPLOAD SECTION */
-
-input[type="file"] {
-  display: block;
-  width: 100%;
-  min-height: 48px;
-  padding: 12px;
-  margin: 12px 0;
-  color: var(--text);
-  background: #1b2235;
-  border: 1px dashed #69789c;
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-input[type="file"]::file-selector-button {
-  background: var(--primary);
-  color: white;
-  border: none;
-  border-radius: 7px;
-  padding: 9px 13px;
-  margin-right: 12px;
-  cursor: pointer;
-}
-
-.upload-btn,
-.upload-button,
-button[type="submit"] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: var(--primary);
-  color: white;
-  min-height: 46px;
-  padding: 12px 20px;
-  border-radius: 10px;
-  font-weight: 750;
-}
-
-/* INPUT FIELDS */
-
-input:not([type="file"]):not([type="checkbox"]),
+input,
 select,
 textarea {
   width: 100%;
-  padding: 13px 14px;
-  margin: 7px 0 14px;
-  color: var(--text);
-  background: #0e1321;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  outline: none;
+  padding: 12px;
+  margin: 8px 0;
+  background: #333333;
+  color: white;
+  border: 1px solid #555555;
+  border-radius: 5px;
 }
 
-input:focus,
-select:focus,
-textarea:focus {
-  border-color: var(--primary2);
-  box-shadow: 0 0 0 3px #7658ff22;
+input[type="file"] {
+  display: block;
+  background: #333333;
+  padding: 10px;
+  width: 100%;
 }
 
-textarea {
-  min-height: 100px;
-  resize: vertical;
+button {
+  padding: 11px 18px;
+  background: #6741d9;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  margin: 5px 0;
 }
 
-/* IMAGES AND POSTERS */
+button:hover {
+  background: #8060ed;
+}
 
 img,
 video {
   max-width: 100%;
   height: auto;
-  border-radius: 10px;
 }
-
-.poster,
-.poster-preview,
-.image-preview {
-  display: block;
-  width: 100%;
-  max-width: 420px;
-  object-fit: contain;
-  background: #080a12;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  margin: 12px 0;
-}
-
-/* TABLES */
 
 table {
   width: 100%;
   border-collapse: collapse;
-  overflow: hidden;
-  background: var(--panel);
 }
 
-th,
-td {
-  padding: 13px;
+th, td {
+  padding: 10px;
+  border: 1px solid #444444;
   text-align: left;
-  border-bottom: 1px solid var(--border);
 }
 
-th {
-  color: var(--primary2);
-  background: var(--panel2);
+a {
+  color: #a98cff;
 }
 
-/* STATUS */
-
-.success {
-  color: var(--success);
-}
-
-.error,
-.danger {
-  color: var(--danger);
-}
-
-/* CHECKBOX */
-
-input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--primary);
-}
-
-/* SCROLLBAR */
-
-::-webkit-scrollbar {
-  width: 7px;
-}
-
-::-webkit-scrollbar-track {
-  background: var(--bg);
-}
-
-::-webkit-scrollbar-thumb {
-  background: #46516e;
-  border-radius: 10px;
-}
-
-/* MOBILE RESPONSIVE */
-
-@media (max-width: 768px) {
+@media (max-width: 600px) {
   body {
-    font-size: 14px;
+    padding: 10px;
   }
 
-  header,
-  .topbar,
-  .navbar {
-    padding: 13px;
-  }
-
-  section,
-  .panel,
-  .card,
-  .dashboard-card,
-  .event-card {
-    padding: 14px;
-    margin-bottom: 13px;
-  }
-
-  h1 {
-    font-size: 23px;
-  }
-
-  h2 {
-    font-size: 19px;
-  }
-
-  button,
-  .btn,
-  .button {
+  button {
     max-width: 100%;
   }
 
   table {
     display: block;
     overflow-x: auto;
-    white-space: nowrap;
-  }
-
-  input[type="file"] {
-    font-size: 12px;
-  }
-}
-
-@media (max-width: 400px) {
-  section,
-  .panel,
-  .card {
-    padding: 11px;
-  }
-
-  h1 {
-    font-size: 21px;
   }
 }
