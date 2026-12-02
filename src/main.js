@@ -23,7 +23,6 @@ import {
 
 const CLOUD_NAME = "x0bgvsgy";
 const UPLOAD_PRESET = "starmaker_event_posters";
-
 const OWNER_EMAIL = "bg7940960@gmail.com";
 
 const app = document.getElementById("app");
@@ -36,7 +35,7 @@ let previewURL = "";
 let saving = false;
 
 // =====================================
-// HTML SECURITY
+// SECURITY
 // =====================================
 
 function escapeHTML(value = "") {
@@ -89,7 +88,12 @@ function loginScreen() {
           placeholder="Owner Gmail"
           required
           autocomplete="username"
-          style="width:100%;padding:13px;margin:10px 0;box-sizing:border-box"
+          style="
+            width:100%;
+            padding:13px;
+            margin:10px 0;
+            box-sizing:border-box;
+          "
         >
 
         <input
@@ -98,7 +102,12 @@ function loginScreen() {
           placeholder="Password"
           required
           autocomplete="current-password"
-          style="width:100%;padding:13px;margin:10px 0;box-sizing:border-box"
+          style="
+            width:100%;
+            padding:13px;
+            margin:10px 0;
+            box-sizing:border-box;
+          "
         >
 
         <button
@@ -176,15 +185,11 @@ async function uploadPoster(file) {
   ];
 
   if (!allowedTypes.includes(file.type)) {
-    throw new Error(
-      "Only JPG, PNG and WebP images are allowed."
-    );
+    throw new Error("Only JPG, PNG and WebP images are allowed.");
   }
 
   if (file.size > 5 * 1024 * 1024) {
-    throw new Error(
-      "Poster must be smaller than 5 MB."
-    );
+    throw new Error("Poster must be smaller than 5 MB.");
   }
 
   const formData = new FormData();
@@ -204,8 +209,7 @@ async function uploadPoster(file) {
 
   if (!response.ok) {
     throw new Error(
-      result.error?.message ||
-      "Cloudinary upload failed."
+      result.error?.message || "Cloudinary upload failed."
     );
   }
 
@@ -231,6 +235,7 @@ function dashboard() {
       color:white;
       font-family:Arial;
       min-height:100vh;
+      box-sizing:border-box;
     ">
 
       <header style="
@@ -276,7 +281,12 @@ function dashboard() {
             required
             maxlength="150"
             placeholder="Enter Event Title"
-            style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box"
+            style="
+              width:100%;
+              padding:13px;
+              margin:8px 0;
+              box-sizing:border-box;
+            "
           >
 
           <label>Event Date</label>
@@ -285,7 +295,12 @@ function dashboard() {
             id="date"
             type="date"
             required
-            style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box"
+            style="
+              width:100%;
+              padding:13px;
+              margin:8px 0;
+              box-sizing:border-box;
+            "
           >
 
           <label>Event Time</label>
@@ -294,7 +309,12 @@ function dashboard() {
             id="time"
             type="time"
             required
-            style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box"
+            style="
+              width:100%;
+              padding:13px;
+              margin:8px 0;
+              box-sizing:border-box;
+            "
           >
 
           <label>Venue / Room ID</label>
@@ -303,7 +323,12 @@ function dashboard() {
             id="venue"
             maxlength="100"
             placeholder="Enter Venue"
-            style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box"
+            style="
+              width:100%;
+              padding:13px;
+              margin:8px 0;
+              box-sizing:border-box;
+            "
           >
 
           <label>Host Name</label>
@@ -312,23 +337,52 @@ function dashboard() {
             id="host"
             maxlength="100"
             placeholder="Enter Host Name"
-            style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box"
+            style="
+              width:100%;
+              padding:13px;
+              margin:8px 0;
+              box-sizing:border-box;
+            "
           >
+
+          <!-- EVENT POSTER UPLOAD -->
 
           <div style="
             margin-top:20px;
-            padding:15px;
+            padding:18px;
             background:#292943;
+            border:1px solid #555577;
             border-radius:12px;
           ">
 
-            <h3>📸 Event Poster Upload</h3>
+            <h3 style="color:white;margin-top:0">
+              📸 Event Poster Upload
+            </h3>
+
+            <label for="eventPoster" style="
+              display:flex;
+              align-items:center;
+              justify-content:center;
+              gap:10px;
+              width:100%;
+              min-height:60px;
+              padding:15px;
+              background:#9333ea;
+              color:white;
+              border-radius:10px;
+              font-size:16px;
+              font-weight:bold;
+              cursor:pointer;
+              box-sizing:border-box;
+            ">
+              📤 CHOOSE EVENT POSTER
+            </label>
 
             <input
               id="eventPoster"
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              style="width:100%;padding:12px;box-sizing:border-box"
+              style="display:none"
             >
 
             <img
@@ -362,6 +416,9 @@ function dashboard() {
               color:white;
               border:0;
               border-radius:9px;
+              font-size:16px;
+              font-weight:bold;
+              cursor:pointer;
             "
           >
             Publish Event
@@ -375,6 +432,10 @@ function dashboard() {
               width:100%;
               padding:13px;
               margin-top:10px;
+              background:#555;
+              color:white;
+              border:0;
+              border-radius:8px;
             "
           >
             Cancel Edit
@@ -592,6 +653,7 @@ async function loadEvents() {
     events.sort((a, b) => {
       const first = `${a.date || ""} ${a.time || ""}`;
       const second = `${b.date || ""} ${b.time || ""}`;
+
       return second.localeCompare(first);
     });
 
