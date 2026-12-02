@@ -1146,3 +1146,31 @@ td small {
     display: none;
   }
 }
+
+
+/* Make Event Poster Upload visible */
+#eventPoster {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 48px;
+  margin: 12px 0 !important;
+  cursor: pointer;
+  position: relative !important;
+  z-index: 10 !important;
+}
+
+label[for="eventPoster"] {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  cursor: pointer !important;
+}
+
+#posterPreview {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
