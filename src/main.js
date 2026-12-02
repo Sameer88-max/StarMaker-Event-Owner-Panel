@@ -1,5 +1,5 @@
 
-import { auth, db, storage } from "./firebase.js";
+import { auth, db } from "./firebase.js";
 
 import {
   signInWithEmailAndPassword,
@@ -17,20 +17,18 @@ import {
   serverTimestamp
 } from "firebase/firestore";
 
-import {
-  ref,
-  uploadBytes,
-  getDownloadURL,
-  deleteObject
-} from "firebase/storage";
+// CLOUDINARY CONFIGURATION
+const CLOUD_NAME = "x0bgvsgy";
+const UPLOAD_PRESET = "starmaker_event_posters";
 
 const OWNER_EMAIL = "bg7940960@gmail.com";
 const app = document.getElementById("app");
 
-let currentUser = null;
 let events = [];
 let editingId = null;
-let oldPosterPath = "";
+let oldPosterURL = "";
+let oldPosterPublicId = "";
+let previewURL = "";
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
@@ -42,137 +40,216 @@ function escapeHTML(value = "") {
   })[char]);
 }
 
-function message(value, error = false) {
+function showMessage(message, error = false) {
   const el = document.getElementById("message");
   if (!el) return;
-  el.textContent = value;
+
+  el.textContent = message;
   el.style.color = error ? "#ff7777" : "#75e6a5";
 }
 
+// LOGIN SCREEN
 function loginScreen() {
   app.innerHTML = `
     <div style="max-width:420px;margin:60px auto;padding:25px;background:#17182a;color:white;border-radius:15px;font-family:Arial">
-      <h2>StarMaker Owner Panel</h2>
+      <h2>⭐ StarMaker Owner Panel</h2>
       <p>Official Owner Login</p>
+
       <form id="loginForm">
-        <input id="email" type="email" placeholder="Owner Gmail" required style="width:100%;padding:13px;margin:10px 0;box-sizing:border-box">
-        <input id="password" type="password" placeholder="Password" required style="width:100%;padding:13px;margin:10px 0;box-sizing:border-box">
-        <button style="width:100%;padding:13px;background:#a855f7;color:white;border:0;border-radius:8px">Login</button>
+        <input id="email" type="email" placeholder="Owner Gmail"
+          required style="width:100%;padding:13px;margin:10px 0;box-sizing:border-box">
+
+        <input id="password" type="password" placeholder="Password"
+          required style="width:100%;padding:13px;margin:10px 0;box-sizing:border-box">
+
+        <button style="width:100%;padding:13px;background:#9333ea;color:white;border:0;border-radius:8px">
+          Login
+        </button>
       </form>
+
       <p id="message"></p>
     </div>
   `;
 
   document.getElementById("loginForm").addEventListener("submit", async e => {
     e.preventDefault();
+
     const email = document.getElementById("email").value.trim().toLowerCase();
     const password = document.getElementById("password").value;
 
     if (email !== OWNER_EMAIL) {
-      message("Access denied: Owner Gmail only.", true);
+      showMessage("Access denied: Owner Gmail only.", true);
       return;
     }
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
     } catch (error) {
-      message(error.message, true);
+      showMessage(error.message, true);
     }
   });
 }
 
+// CLOUDINARY POSTER UPLOAD
 async function uploadPoster(file) {
   if (!file) return null;
 
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-    throw new Error("Only JPG, PNG and WebP images allowed.");
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+  ];
+
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error("Only JPG, PNG and WebP images are allowed.");
   }
 
   if (file.size > 5 * 1024 * 1024) {
-    throw new Error("Poster must be below 5 MB.");
+    throw new Error("Poster must be smaller than 5 MB.");
   }
 
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const path = `event-posters/${Date.now()}-${safeName}`;
-  const posterRef = ref(storage, path);
+  const formData = new FormData();
 
-  await uploadBytes(posterRef, file, {
-    contentType: file.type
-  });
+  formData.append("file", file);
+  formData.append("upload_preset", UPLOAD_PRESET);
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
+    {
+      method: "POST",
+      body: formData
+    }
+  );
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      result.error?.message || "Cloudinary upload failed."
+    );
+  }
 
   return {
-    url: await getDownloadURL(posterRef),
-    path
+    url: result.secure_url,
+    publicId: result.public_id
   };
 }
 
+// OWNER DASHBOARD
 function dashboard() {
   app.innerHTML = `
-    <div style="max-width:1100px;margin:auto;padding:20px;color:white;font-family:Arial">
+    <div style="max-width:1100px;margin:auto;padding:20px;background:#101020;color:white;font-family:Arial;min-height:100vh">
+
       <header style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
         <h2>⭐ StarMaker Owner Panel</h2>
-        <button id="logout" style="padding:12px;background:#ef4444;color:white;border:0;border-radius:8px">Logout</button>
+        <button id="logout" style="padding:12px;background:#dc2626;color:white;border:0;border-radius:8px">
+          Logout
+        </button>
       </header>
 
-      <div style="background:#17182a;padding:20px;border-radius:15px;margin-top:20px">
+      <section style="background:#1b1b32;padding:20px;border-radius:15px;margin-top:20px">
+
         <h3 id="formTitle">Create New Event</h3>
 
         <form id="eventForm">
-          <input id="title" placeholder="Event Title" required style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box">
-          <input id="date" type="date" required style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box">
-          <input id="time" type="time" required style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box">
-          <input id="venue" placeholder="Venue / Room ID" style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box">
-          <input id="host" placeholder="Host Name" style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box">
 
-          <label style="display:block;margin:15px 0 8px">Upload Event Poster</label>
-          <input id="eventPoster" type="file" accept="image/jpeg,image/png,image/webp" style="width:100%;padding:10px;background:#292a40;border-radius:8px">
+          <label>Event Title</label>
+          <input id="title" required placeholder="Enter Event Title"
+            style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box">
 
-          <img id="posterPreview" alt="Poster Preview" style="display:none;width:100%;max-width:350px;margin-top:15px;border-radius:12px">
+          <label>Event Date</label>
+          <input id="date" type="date" required
+            style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box">
+
+          <label>Event Time</label>
+          <input id="time" type="time" required
+            style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box">
+
+          <label>Venue / Room ID</label>
+          <input id="venue" placeholder="Enter Venue"
+            style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box">
+
+          <label>Host Name</label>
+          <input id="host" placeholder="Enter Host Name"
+            style="width:100%;padding:13px;margin:8px 0;box-sizing:border-box">
+
+          <div style="margin-top:20px;padding:15px;background:#292943;border-radius:12px">
+
+            <h3>📸 Event Poster Upload</h3>
+
+            <input id="eventPoster" type="file"
+              accept="image/jpeg,image/png,image/webp"
+              style="width:100%;padding:12px;box-sizing:border-box">
+
+            <img id="posterPreview"
+              alt="Event Poster Preview"
+              style="display:none;width:100%;max-width:350px;margin-top:15px;border-radius:12px">
+
+            <p style="font-size:12px;color:#aaa">
+              JPG / PNG / WebP · Maximum 5 MB
+            </p>
+          </div>
 
           <p id="message"></p>
 
-          <button id="saveButton" style="width:100%;padding:14px;margin-top:15px;background:#9333ea;color:white;border:0;border-radius:8px">Publish Event</button>
-          <button type="button" id="cancelEdit" style="display:none;width:100%;padding:12px;margin-top:8px">Cancel Edit</button>
-        </form>
-      </div>
+          <button id="saveButton" type="submit"
+            style="width:100%;padding:15px;margin-top:15px;background:#9333ea;color:white;border:0;border-radius:9px">
+            Publish Event
+          </button>
 
-      <h3 style="margin-top:30px">Published Events</h3>
+          <button id="cancelEdit" type="button"
+            style="display:none;width:100%;padding:13px;margin-top:10px">
+            Cancel Edit
+          </button>
+
+        </form>
+      </section>
+
+      <h3 style="margin-top:30px">📅 Published Events</h3>
       <div id="eventList">Loading events...</div>
+
     </div>
   `;
 
   document.getElementById("logout").onclick = () => signOut(auth);
-  document.getElementById("eventPoster").addEventListener("change", previewPoster);
-  document.getElementById("eventForm").addEventListener("submit", saveEvent);
-  document.getElementById("cancelEdit").onclick = resetForm;
+
+  document.getElementById("eventPoster")
+    .addEventListener("change", previewPoster);
+
+  document.getElementById("eventForm")
+    .addEventListener("submit", saveEvent);
+
+  document.getElementById("cancelEdit")
+    .addEventListener("click", resetForm);
+
+  document.getElementById("eventList")
+    .addEventListener("click", handleEventAction);
 
   loadEvents();
 }
 
-let previewURL = "";
-
-function previewPoster(e) {
-  const file = e.target.files[0];
+// POSTER PREVIEW
+function previewPoster(event) {
+  const file = event.target.files[0];
   const preview = document.getElementById("posterPreview");
+
+  if (!file) return;
 
   if (previewURL) URL.revokeObjectURL(previewURL);
 
-  if (!file) {
-    preview.style.display = "none";
-    return;
-  }
-
   previewURL = URL.createObjectURL(file);
+
   preview.src = previewURL;
   preview.style.display = "block";
 }
 
-async function saveEvent(e) {
-  e.preventDefault();
+// CREATE / UPDATE EVENT
+async function saveEvent(event) {
+  event.preventDefault();
 
   const button = document.getElementById("saveButton");
   button.disabled = true;
-  button.textContent = "Saving...";
+  button.textContent = "Please wait...";
 
   try {
     const title = document.getElementById("title").value.trim();
@@ -180,57 +257,65 @@ async function saveEvent(e) {
     const time = document.getElementById("time").value;
     const venue = document.getElementById("venue").value.trim();
     const host = document.getElementById("host").value.trim();
+
     const file = document.getElementById("eventPoster").files[0];
 
-    let posterURL = "";
-    let posterPath = "";
+    let posterURL = oldPosterURL;
+    let posterPublicId = oldPosterPublicId;
 
     if (file) {
+      showMessage("Uploading poster to Cloudinary...");
+
       const uploaded = await uploadPoster(file);
+
       posterURL = uploaded.url;
-      posterPath = uploaded.path;
+      posterPublicId = uploaded.publicId;
     }
 
-    const data = {
+    const eventData = {
       title,
       date,
       time,
       venue,
       host,
+      posterURL,
+      posterPublicId,
       updatedAt: serverTimestamp()
     };
 
-    if (posterURL) {
-      data.posterURL = posterURL;
-      data.posterPath = posterPath;
-    }
-
     if (editingId) {
-      await updateDoc(doc(db, "events", editingId), data);
-
-      if (posterPath && oldPosterPath) {
-        await deleteObject(ref(storage, oldPosterPath)).catch(() => {});
-      }
-
-      message("Event updated successfully.");
+      await updateDoc(
+        doc(db, "events", editingId),
+        eventData
+      );
     } else {
-      data.createdAt = serverTimestamp();
-      data.status = "published";
-      await addDoc(collection(db, "events"), data);
-      message("Event published successfully.");
+      eventData.status = "published";
+      eventData.createdAt = serverTimestamp();
+
+      await addDoc(
+        collection(db, "events"),
+        eventData
+      );
     }
 
     resetForm();
     await loadEvents();
 
+    showMessage(
+      editingId
+        ? "Event updated successfully!"
+        : "Event published successfully!"
+    );
+
   } catch (error) {
-    message(error.message, true);
+    showMessage(error.message, true);
   } finally {
     button.disabled = false;
     button.textContent = editingId ? "Update Event" : "Publish Event";
   }
 }
 
+// LOAD EVENTS
 async function loadEvents() {
   const list = document.getElementById("eventList");
   if (!list) return;
@@ -239,6 +324,7 @@ async function loadEvents() {
 
   try {
     const snapshot = await getDocs(collection(db, "events"));
+
     events = snapshot.docs.map(item => ({
       id: item.id,
       ...item.data()
@@ -250,42 +336,73 @@ async function loadEvents() {
     }
 
     list.innerHTML = events.map(event => `
-      <div style="background:#17182a;padding:18px;border-radius:12px;margin:12px 0">
+      <div style="background:#1b1b32;padding:18px;border-radius:12px;margin:12px 0">
+
         ${event.posterURL ? `
-          <img src="${escapeHTML(event.posterURL)}" alt="Event Poster" style="width:100%;max-width:350px;border-radius:10px;display:block;margin-bottom:12px">
-        ` : ""}
-        <h3>${escapeHTML(event.title)}</h3>
+          <img src="${escapeHTML(event.posterURL)}"
+            alt="Event Poster"
+            style="width:100%;max-width:350px;border-radius:10px;display:block;margin-bottom:12px">
+        ` : "<p>No poster uploaded</p>"}
+
+        <h3>${escapeHTML(event.title || "")}</h3>
         <p>Date: ${escapeHTML(event.date || "")}</p>
         <p>Time: ${escapeHTML(event.time || "")}</p>
         <p>Venue: ${escapeHTML(event.venue || "")}</p>
         <p>Host: ${escapeHTML(event.host || "")}</p>
-        <button onclick="window.editEvent('${event.id}')" style="padding:10px;background:#2563eb;color:white;border:0;border-radius:6px">Edit</button>
-        <button onclick="window.removeEvent('${event.id}')" style="padding:10px;background:#dc2626;color:white;border:0;border-radius:6px">Delete</button>
+
+        <button data-action="edit" data-id="${escapeHTML(event.id)}"
+          style="padding:10px;background:#2563eb;color:white;border:0;border-radius:6px">
+          Edit
+        </button>
+
+        <button data-action="delete" data-id="${escapeHTML(event.id)}"
+          style="padding:10px;background:#dc2626;color:white;border:0;border-radius:6px">
+          Delete
+        </button>
+
       </div>
     `).join("");
 
   } catch (error) {
-    list.textContent = "Could not load events: " + error.message;
+    list.textContent = "Loading error: " + error.message;
   }
 }
 
-window.editEvent = function(id) {
-  const event = events.find(item => item.id === id);
-  if (!event) return;
+// EDIT / DELETE ACTIONS
+function handleEventAction(event) {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+
+  const id = button.dataset.id;
+
+  if (button.dataset.action === "edit") {
+    editEvent(id);
+  }
+
+  if (button.dataset.action === "delete") {
+    removeEvent(id);
+  }
+}
+
+function editEvent(id) {
+  const item = events.find(event => event.id === id);
+  if (!item) return;
 
   editingId = id;
-  oldPosterPath = event.posterPath || "";
 
-  document.getElementById("title").value = event.title || "";
-  document.getElementById("date").value = event.date || "";
-  document.getElementById("time").value = event.time || "";
-  document.getElementById("venue").value = event.venue || "";
-  document.getElementById("host").value = event.host || "";
+  oldPosterURL = item.posterURL || "";
+  oldPosterPublicId = item.posterPublicId || "";
+
+  document.getElementById("title").value = item.title || "";
+  document.getElementById("date").value = item.date || "";
+  document.getElementById("time").value = item.time || "";
+  document.getElementById("venue").value = item.venue || "";
+  document.getElementById("host").value = item.host || "";
 
   const preview = document.getElementById("posterPreview");
 
-  if (event.posterURL) {
-    preview.src = event.posterURL;
+  if (oldPosterURL) {
+    preview.src = oldPosterURL;
     preview.style.display = "block";
   } else {
     preview.style.display = "none";
@@ -296,44 +413,54 @@ window.editEvent = function(id) {
   document.getElementById("cancelEdit").style.display = "block";
 
   window.scrollTo({ top: 0, behavior: "smooth" });
-};
+}
 
-window.removeEvent = async function(id) {
-  if (!confirm("Delete this event?")) return;
+async function removeEvent(id) {
+  if (!confirm("Are you sure you want to delete this event?")) return;
 
   try {
-    const event = events.find(item => item.id === id);
-
     await deleteDoc(doc(db, "events", id));
 
-    if (event?.posterPath) {
-      await deleteObject(ref(storage, event.posterPath)).catch(() => {});
-    }
-
     await loadEvents();
-  } catch (error) {
-    alert(error.message);
-  }
-};
 
+  } catch (error) {
+    alert("Delete failed: " + error.message);
+  }
+}
+
+// RESET FORM
 function resetForm() {
   editingId = null;
-  oldPosterPath = "";
+  oldPosterURL = "";
+  oldPosterPublicId = "";
+
+  if (previewURL) {
+    URL.revokeObjectURL(previewURL);
+    previewURL = "";
+  }
 
   document.getElementById("eventForm").reset();
-  document.getElementById("posterPreview").style.display = "none";
+
+  const preview = document.getElementById("posterPreview");
+  preview.removeAttribute("src");
+  preview.style.display = "none";
+
   document.getElementById("formTitle").textContent = "Create New Event";
   document.getElementById("saveButton").textContent = "Publish Event";
   document.getElementById("cancelEdit").style.display = "none";
 }
 
-onAuthStateChanged(auth, user => {
+// AUTH CHECK
+app.innerHTML = "<p style='color:white;text-align:center;padding:50px'>Checking Owner Login...</p>";
+
+onAuthStateChanged(auth, async user => {
   if (user && user.email?.toLowerCase() === OWNER_EMAIL) {
-    currentUser = user;
     dashboard();
   } else {
-    currentUser = null;
-    if (user) signOut(auth);
+    if (user) {
+      await signOut(auth);
+    }
+
     loginScreen();
   }
 });
